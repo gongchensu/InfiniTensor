@@ -149,8 +149,25 @@ class KernelRegistry {
     }
     bool registerKernel(const KernelAttrs &key, Kernel *kernel, string name) {
         // TODO: mutliple kernels support: priority and check name
-        IT_ASSERT(kernels.find(key) == kernels.end(),
-                  "Kernel already registered");
+        // Allow override if kernel name contains "infiniop" (InfiniCore kernels)
+        auto it = kernels.find(key);
+        if (it != kernels.end()) {
+            // Check if existing kernel is InfiniCore kernel
+            bool existingIsInfiniop = std::get<1>(it->second).find("infiniop") != string::npos;
+            bool newIsInfiniop = name.find("infiniop") != string::npos;
+            if (newIsInfiniop && !existingIsInfiniop) {
+                // Replace non-InfiniCore kernel with InfiniCore kernel
+                delete std::get<0>(it->second);
+                kernels.erase(it);
+            } else if (!newIsInfiniop && existingIsInfiniop) {
+                // Don't replace InfiniCore kernel with non-InfiniCore kernel
+                delete kernel;
+                return false;
+            } else {
+                // Both are InfiniCore or both are not, assert as before
+                IT_ASSERT(false, "Kernel already registered");
+            }
+        }
         kernels.emplace(key, KernelRecord{kernel, name, ++nKernels});
         return true;
     }
